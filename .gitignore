@@ -8,3 +8,9 @@ output/
 .idea/
 .vscode/
 .DS_Store
+
+# Real test photos may contain personal data (names, phone numbers, e-mails).
+# Keep them local; only commit photos of documents without personal info.
+examples/real/*
+!examples/real/README.md
+examples/real_output/

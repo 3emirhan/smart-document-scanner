@@ -28,7 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--show", action="store_true",
                    help="Display results in a window (needs a GUI)")
     p.add_argument("--canny", nargs=2, type=int, metavar=("LOW", "HIGH"),
-                   default=(75, 200), help="Canny thresholds (default: 75 200)")
+                   default=None, help="Fixed Canny thresholds (default: automatic)")
     p.add_argument("--blur", type=int, default=5,
                    help="Gaussian kernel size, odd number (default: 5)")
     return p
@@ -44,8 +44,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     scanner = DocumentScanner(
         blur_kernel=args.blur,
-        canny_low=args.canny[0],
-        canny_high=args.canny[1],
+        canny_low=args.canny[0] if args.canny else None,
+        canny_high=args.canny[1] if args.canny else None,
         enhance=not args.color,
     )
 
@@ -71,7 +71,8 @@ def main(argv: list[str] | None = None) -> int:
 
         out_path = args.output / f"{f.stem}_scanned.png"
         cv2.imwrite(str(out_path), result.scanned)
-        print(f"[ok]   {f.name} -> {out_path}")
+        note = " (page fills the frame - kept whole image)" if result.full_frame else ""
+        print(f"[ok]   {f.name} -> {out_path}{note}")
 
         if args.debug:
             debug_dir = args.output / f"{f.stem}_steps"

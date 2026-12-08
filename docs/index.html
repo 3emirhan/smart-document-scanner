@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Document Scanner</title>
+<meta name="claude:search" content="A mobile document scanner web app. Take or choose a photo of a paper document; it finds the page corners automatically, lets you drag them to adjust, flattens the perspective and produces a clean black-and-white or color scan. Several pages can be collected and saved as one PDF, and the five image-processing steps can be inspected.">
+<meta name="theme-color" content="#111418">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+<style>
+/* VOICE: a precise, quiet tool - like a well-made camera app.
+   IDEA: a scanner bed: dark lid-grey ground, the paper is the only bright thing.
+   PICTURE: the photo itself with live red corner handles; the flat white scan.
+   COLOUR and TYPE: graphite ground, paper white, signal red for corners; Archivo wide.
+   LAYOUT: one column, the image fills the screen, actions in a thumb-reach bar. */
+:root{color-scheme:light dark;--bg:light-dark(#eceae6,#111418);--panel:light-dark(#fff,#1b1f25);--ink:light-dark(#121417,#eef0f2);--mute:light-dark(#5d636b,#9aa1aa);--line:light-dark(#d6d3cd,#2c323a);--red:#e4002b;--paper:#fbfaf7}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,label.btn{font:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,14px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:600;cursor:pointer;user-select:none}
+.btn:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+.btn[disabled]{opacity:.45;cursor:default}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:18px 0 6px}
+header .wrap{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(22px,5vw,30px);line-height:1.05;font-weight:800;font-stretch:112%;letter-spacing:-.01em}
+h1 b{color:var(--red)}
+.lang{border:0;background:none;color:var(--mute);font:inherit;font-size:14px;cursor:pointer;min-height:44px;padding:0 4px}
+</style>
+<header><div class="wrap">
+  <h1>Smart Document <b>Scanner</b></h1>
+  <button class="lang" id="lang" type="button">EN</button>
+</div></header>
+
+<style>
+#start{padding:14px 0 30px}
+.hero{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,4vw,30px);display:grid;gap:18px}
+.hero svg{width:100%;height:auto;max-height:260px}
+.hero p{margin:0;color:var(--mute);max-width:56ch}
+.hero h2{margin:0;font-size:clamp(24px,6vw,34px);line-height:1.08;font-stretch:108%;text-wrap:balance}
+.picks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.picks .btn{min-height:58px;font-size:17px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:12px;text-align:center;color:var(--mute);font-size:14px}
+.drop.over{border-color:var(--red);color:var(--ink)}
+@media(max-width:420px){.picks{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="start" class="wrap">
+  <div class="hero">
+    <svg viewBox="0 0 520 220" role="img" aria-label="Skewed photo of a page turned into a flat scan">
+      <defs>
+        <linearGradient id="sh" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+      </defs>
+      <rect x="0" y="0" width="250" height="220" rx="14" fill="#2a2f37"/>
+      <polygon points="52,38 205,22 222,190 40,200" fill="#f4f1ea"/>
+      <polygon points="40,120 110,110 120,200 40,200" fill="url(#sh)"/>
+      <g stroke="#9aa0a8" stroke-width="5" stroke-linecap="round">
+        <line x1="70" y1="58" x2="180" y2="47"/><line x1="70" y1="78" x2="160" y2="69"/>
+        <line x1="68" y1="104" x2="190" y2="93"/><line x1="67" y1="124" x2="175" y2="114"/>
+        <line x1="65" y1="150" x2="196" y2="139"/><line x1="64" y1="170" x2="150" y2="163"/>
+      </g>
+      <polygon points="52,38 205,22 222,190 40,200" fill="none" stroke="#e4002b" stroke-width="3"/>
+      <g fill="#e4002b"><circle cx="52" cy="38" r="7"/><circle cx="205" cy="22" r="7"/><circle cx="222" cy="190" r="7"/><circle cx="40" cy="200" r="7"/></g>
+      <path d="M262 110h40m-12-12 12 12-12 12" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>
+      <rect x="318" y="10" width="160" height="200" rx="3" fill="#fbfaf7" stroke="#d6d3cd"/>
+      <g stroke="#15171a" stroke-width="5" stroke-linecap="round">
+        <line x1="338" y1="36" x2="440" y2="36"/><line x1="338" y1="58" x2="420" y2="58"/>
+        <line x1="338" y1="88" x2="458" y2="88"/><line x1="338" y1="110" x2="446" y2="110"/>
+        <line x1="338" y1="140" x2="458" y2="140"/><line x1="338" y1="162" x2="410" y2="162"/>
+      </g>
+    </svg>
+    <h2 data-t="heroTitle">Eğik fotoğrafı düz taramaya çevir</h2>
+    <p data-t="heroText">Belgenin fotoğrafını çek. Köşeler otomatik bulunur, perspektif düzeltilir, gölgeler temizlenir. Her şey telefonunda çalışır; fotoğraf hiçbir yere yüklenmez.</p>
+    <div class="picks">
+      <label class="btn primary" for="cam"><span data-t="takePhoto">Fotoğraf çek</span></label>
+      <label class="btn" for="gal"><span data-t="choose">Galeriden seç</span></label>
+    </div>
+    <input id="cam" class="hidden" type="file" accept="image/*" capture="environment">
+    <input id="gal" class="hidden" type="file" accept="image/*">
+    <div class="drop" id="drop" data-t="drop">…ya da bir fotoğrafı buraya sürükle</div>
+  </div>
+</section>
+
+<style>
+#adjust{padding:8px 0 24px}
+.status{display:flex;align-items:center;gap:10px;min-height:28px;margin:4px 0 10px;font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:#2fa86b;flex:none}
+.status.warn .dot{background:#f0a400}
+.stage{position:relative;background:#0b0d10;border-radius:16px;overflow:hidden;touch-action:none;display:flex;justify-content:center}
+.stage canvas{display:block;max-width:100%}
+.hint{color:var(--mute);font-size:14px;margin:-4px 0 10px}
+.bar .btn{padding:0 12px;white-space:nowrap}
+.bar{position:sticky;bottom:0;display:grid;grid-template-columns:auto minmax(0,1.2fr) minmax(0,1fr);gap:8px;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+.busy{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;font-weight:700}
+</style>
+<section id="adjust" class="wrap hidden">
+  <div class="status" id="status"><span class="dot"></span><span id="statusText"></span></div>
+  <p class="hint" data-t="dragHint">Köşe noktalarını sürükleyerek kenarları ince ayarlayabilirsin.</p>
+  <div class="stage" id="stage">
+    <canvas id="view"></canvas>
+    <div class="busy hidden" id="busy" data-t="working">İşleniyor…</div>
+  </div>
+  <div class="bar">
+    <button class="btn" id="back" type="button" aria-label="Geri">←</button>
+    <button class="btn" id="auto" type="button" data-t="autoDetect">Otomatik bul</button>
+    <button class="btn primary" id="scan" type="button" data-t="scan">Tara</button>
+  </div>
+</section>
+
+<style>
+#result{padding:8px 0 28px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
+.seg button{min-height:44px;border:0;border-radius:9px;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sheet{background:var(--paper);border-radius:6px;box-shadow:0 18px 40px rgba(0,0,0,.35);overflow:hidden}
+.sheet img{display:block;width:100%;height:auto}
+.meta{color:var(--mute);font-size:14px;margin:10px 0 0}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.acts .wide{grid-column:1/-1}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+<section id="result" class="wrap hidden">
+  <div class="seg" role="group" aria-label="Görünüm">
+    <button type="button" data-mode="bw" aria-pressed="true" data-t="bw">Siyah-beyaz</button>
+    <button type="button" data-mode="color" aria-pressed="false" data-t="color">Renkli</button>
+    <button type="button" data-mode="raw" aria-pressed="false" data-t="raw">Orijinal</button>
+  </div>
+  <div class="sheet"><img id="out" alt="Taranmış belge"></div>
+  <p class="meta" id="meta"></p>
+  <div class="acts">
+    <button class="btn primary wide" id="save" type="button" data-t="savePng">Görseli kaydet</button>
+    <button class="btn" id="addPage" type="button" data-t="addPage">+ PDF'e ekle</button>
+    <button class="btn" id="again" type="button" data-t="newScan">Yeni tarama</button>
+  </div>
+  <p class="note" data-t="saveNote">Kaydet çalışmazsa görsele uzun basıp “Fotoğraflara kaydet” seçebilirsin.</p>
+</section>
+
+<style>
+#pages{padding:0 0 24px}
+.pg{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.pg h3{margin:0 0 10px;font-size:17px}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.strip figure{flex:none;margin:0;width:92px;scroll-snap-align:start;position:relative}
+.strip img{width:92px;height:122px;object-fit:cover;border-radius:4px;border:1px solid var(--line);background:#fff;display:block}
+.strip figcaption{font-size:13px;color:var(--mute);text-align:center}
+.strip button{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;font-size:16px;line-height:1}
+.pg .btn{width:100%;margin-top:10px}
+</style>
+<section id="pages" class="wrap hidden">
+  <div class="pg">
+    <h3 id="pagesTitle"></h3>
+    <div class="strip" id="strip"></div>
+    <button class="btn primary" id="pdf" type="button" data-t="savePdf">PDF olarak kaydet</button>
+  </div>
+</section>
+
+<style>
+#steps{padding:0 0 30px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:0 14px}
+summary{cursor:pointer;font-weight:700;min-height:52px;display:flex;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;padding:4px 0 16px}
+.grid figure{margin:0}
+.grid canvas{width:100%;height:auto;border-radius:6px;background:#000;display:block}
+.grid figcaption{font-size:13px;margin-top:4px}
+.grid figcaption b{color:var(--red)}
+footer{color:var(--mute);font-size:13px;padding:10px 0 30px}
+footer a{color:inherit}
+</style>
+<section id="steps" class="wrap hidden">
+  <details>
+    <summary data-t="stepsTitle">Görüntü işleme adımları</summary>
+    <div class="grid" id="stepGrid"></div>
+  </details>
+</section>
+
+<footer><div class="wrap">
+  <span data-t="footer">Görüntü İşleme dersi projesi</span> · Emirhan Biçer, Murat Aygen ·
+  <a href="https://github.com/3emirhan/smart-document-scanner">GitHub</a>
+</div></footer>
+
+<script src="scanner.js"></script>
+<script>
+{
+const T = {
+  tr: {heroTitle:'Eğik fotoğrafı düz taramaya çevir',heroText:'Belgenin fotoğrafını çek. Köşeler otomatik bulunur, perspektif düzeltilir, gölgeler temizlenir. Her şey telefonunda çalışır; fotoğraf hiçbir yere yüklenmez.',takePhoto:'Fotoğraf çek',choose:'Galeriden seç',drop:'…ya da bir fotoğrafı buraya sürükle',working:'İşleniyor…',dragHint:'Köşe noktalarını sürükleyerek kenarları ince ayarlayabilirsin.',autoDetect:'Otomatik bul',scan:'Tara',bw:'Siyah-beyaz',color:'Renkli',raw:'Orijinal',savePng:'Görseli kaydet',addPage:'+ PDF\'e ekle',newScan:'Yeni tarama',saveNote:'Kaydet çalışmazsa görsele uzun basıp “Fotoğraflara kaydet” seçebilirsin.',savePdf:'PDF olarak kaydet',stepsTitle:'Görüntü işleme adımları',footer:'Görüntü İşleme dersi projesi',
+      found:'Belge bulundu', full:'Sayfa kadrajı dolduruyor, tamamı kullanılıyor', notFound:'Kenar bulunamadı, köşeleri elle ayarla', manual:'Köşeler elle ayarlandı',
+      pages:n=>`PDF sayfaları (${n})`, added:'Eklendi ✓', meta:(w,h,ms)=>`${w}×${h} px · ${ms} ms`, badFile:'Bu dosya açılamadı.',
+      s:['Gri tonlama','Gauss filtresi','Canny kenarları','Kontur (köşeler)','Perspektif düzeltme']},
+  en: {heroTitle:'Turn a skewed photo into a flat scan',heroText:'Take a photo of a document. Corners are found automatically, the perspective is corrected and shadows are cleaned up. Everything runs on your phone; the photo is never uploaded.',takePhoto:'Take photo',choose:'Choose from gallery',drop:'…or drop a photo here',working:'Processing…',dragHint:'Drag the corner points to fine-tune the edges.',autoDetect:'Auto detect',scan:'Scan',bw:'Black & white',color:'Color',raw:'Original',savePng:'Save image',addPage:'+ Add to PDF',newScan:'New scan',saveNote:'If saving does nothing, long-press the image and choose “Save to Photos”.',savePdf:'Save as PDF',stepsTitle:'Image processing steps',footer:'Image Processing course project',
+      found:'Document found', full:'Page fills the frame, using the whole photo', notFound:'No edges found, set the corners by hand', manual:'Corners adjusted by hand',
+      pages:n=>`PDF pages (${n})`, added:'Added ✓', meta:(w,h,ms)=>`${w}×${h} px · ${ms} ms`, badFile:'This file could not be opened.',
+      s:['Grayscale','Gaussian filter','Canny edges','Contour (corners)','Perspective warp']},
+};
+let lang = (navigator.language || 'tr').toLowerCase().startsWith('tr') ? 'tr' : 'en';
+try { lang = localStorage.getItem('sds-lang') || lang; } catch (e) {}
+const $ = id => document.getElementById(id);
+const t = k => T[lang][k];
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
+  $('lang').textContent = lang === 'tr' ? 'EN' : 'TR';
+  if (S.status) setStatus(S.status);
+  renderPages();
+  if (S.det) renderSteps();
+}
+
+const MAX_SIDE = 2400;           // cap full-res work size for phone memory
+const S = { src: null, W: 0, H: 0, rgba: null, det: null, corners: null, status: null,
+            warped: null, mode: 'bw', cache: {}, pages: [], ms: 0 };
+
+// ---------------------------------------------------------------- loading
+async function loadFile(file) {
+  if (!file) return;
+  show('adjust'); busy(true);
+  try {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.decoding = 'async';
+    await new Promise((ok, bad) => { img.onload = ok; img.onerror = bad; img.src = url; });
+    const k = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const W = Math.round(img.naturalWidth * k), H = Math.round(img.naturalHeight * k);
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, W, H);   // browsers apply EXIF orientation here
+    URL.revokeObjectURL(url);
+    Object.assign(S, { src: c, W, H, rgba: ctx.getImageData(0, 0, W, H).data, cache: {}, warped: null });
+    await nextFrame();
+    runDetect();
+  } catch (e) {
+    busy(false); show('start'); setTimeout(() => showToast(t('badFile')), 0);
+  }
+}
+
+function runDetect() {
+  const t0 = performance.now();
+  S.det = DocScanner.detect(S.rgba, S.W, S.H);
+  S.ms = Math.round(performance.now() - t0);
+  if (S.det.corners) {
+    S.corners = S.det.corners.map(p => p.slice());
+    setStatus(S.det.fullFrame ? 'full' : 'found');
+  } else {
+    const mx = S.W * 0.1, my = S.H * 0.1;
+    S.corners = [[mx, my], [S.W - mx, my], [S.W - mx, S.H - my], [mx, S.H - my]];
+    setStatus('notFound');
+  }
+  busy(false); draw(); renderSteps();
+  $('steps').classList.remove('hidden');
+}
+
+// ---------------------------------------------------------------- stage
+const view = $('view'), vctx = view.getContext('2d');
+let scale = 1, drag = -1, pointer = null;
+const PAD = 18;  // room around the photo so edge handles stay grabbable
+
+function fitStage() {
+  const maxW = $('stage').clientWidth - 2 * PAD, maxH = Math.max(320, window.innerHeight * 0.66) - 2 * PAD;
+  scale = Math.min(maxW / S.W, maxH / S.H);
+  const dpr = window.devicePixelRatio || 1;
+  const cw = Math.round(S.W * scale) + 2 * PAD, ch = Math.round(S.H * scale) + 2 * PAD;
+  view.style.width = cw + 'px'; view.style.height = ch + 'px';
+  view.width = Math.round(cw * dpr); view.height = Math.round(ch * dpr);
+  vctx.setTransform(dpr, 0, 0, dpr, PAD * dpr, PAD * dpr);
+  vctx.clearRect(-PAD, -PAD, cw, ch);
+}
+
+function draw() {
+  if (!S.src) return;
+  fitStage();
+  const w = S.W * scale, h = S.H * scale;
+  vctx.drawImage(S.src, 0, 0, w, h);
+  const P = S.corners.map(p => [p[0] * scale, p[1] * scale]);
+  // dim everything outside the page
+  vctx.save();
+  vctx.beginPath(); vctx.rect(0, 0, w, h);
+  vctx.moveTo(...P[0]); for (let i = 3; i >= 1; i--) vctx.lineTo(...P[i]); vctx.closePath();
+  vctx.fillStyle = 'rgba(0,0,0,.45)'; vctx.fill('evenodd'); vctx.restore();
+  vctx.lineWidth = 2.5; vctx.strokeStyle = '#e4002b';
+  vctx.beginPath(); vctx.moveTo(...P[0]); for (const p of P.slice(1)) vctx.lineTo(...p); vctx.closePath(); vctx.stroke();
+  P.forEach((p, i) => {
+    vctx.beginPath(); vctx.arc(p[0], p[1], drag === i ? 15 : 12, 0, Math.PI * 2);
+    vctx.fillStyle = 'rgba(228,0,43,.25)'; vctx.fill();
+    vctx.lineWidth = 3; vctx.strokeStyle = '#fff'; vctx.stroke();
+    vctx.beginPath(); vctx.arc(p[0], p[1], 4, 0, Math.PI * 2); vctx.fillStyle = '#e4002b'; vctx.fill();
+  });
+  if (drag >= 0) drawLoupe(P[drag], w, h);
+}
+
+// magnifier so the finger does not hide the corner being dragged
+function drawLoupe(p, w, h) {
+  const R = 58, Z = 3;
+  const cx = p[0] < w / 2 ? w - R - 6 : R + 6, cy = R + 6;
+  vctx.save();
+  vctx.beginPath(); vctx.arc(cx, cy, R, 0, Math.PI * 2); vctx.clip();
+  const sx = p[0] / scale, sy = p[1] / scale, half = R / (Z * scale);
+  vctx.drawImage(S.src, sx - half, sy - half, half * 2, half * 2, cx - R, cy - R, R * 2, R * 2);
+  vctx.strokeStyle = '#e4002b'; vctx.lineWidth = 1.5;
+  vctx.beginPath(); vctx.moveTo(cx - 12, cy); vctx.lineTo(cx + 12, cy); vctx.moveTo(cx, cy - 12); vctx.lineTo(cx, cy + 12); vctx.stroke();
+  vctx.restore();
+  vctx.beginPath(); vctx.arc(cx, cy, R, 0, Math.PI * 2); vctx.lineWidth = 3; vctx.strokeStyle = '#fff'; vctx.stroke();
+}
+
+function localPoint(e) {
+  const r = view.getBoundingClientRect();
+  return [e.clientX - r.left - PAD, e.clientY - r.top - PAD];
+}
+view.addEventListener('pointerdown', e => {
+  if (!S.corners) return;
+  const [x, y] = localPoint(e);
+  let best = -1, bd = 44;
+  S.corners.forEach((c, i) => { const d = Math.hypot(c[0] * scale - x, c[1] * scale - y); if (d < bd) { bd = d; best = i; } });
+  if (best < 0) return;
+  drag = best; pointer = e.pointerId; view.setPointerCapture(e.pointerId); e.preventDefault(); draw();
+});
+view.addEventListener('pointermove', e => {
+  if (drag < 0 || e.pointerId !== pointer) return;
+  const [x, y] = localPoint(e);
+  S.corners[drag] = [Math.min(S.W - 1, Math.max(0, x / scale)), Math.min(S.H - 1, Math.max(0, y / scale))];
+  draw();
+});
+const endDrag = e => {
+  if (drag < 0) return;
+  drag = -1; S.corners = DocScanner.orderPoints(S.corners); setStatus('manual'); draw();
+};
+view.addEventListener('pointerup', endDrag);
+view.addEventListener('pointercancel', endDrag);
+window.addEventListener('resize', () => { if (!$('adjust').classList.contains('hidden')) draw(); });
+
+// ---------------------------------------------------------------- scanning
+function doScan() {
+  busy(true);
+  nextFrame().then(() => {
+    const t0 = performance.now();
+    S.warped = DocScanner.warp(S.rgba, S.W, S.H, S.corners);
+    S.cache = {};
+    S.scanMs = Math.round(performance.now() - t0) + S.ms;
+    busy(false); show('result'); setMode(S.mode);
+    renderSteps();
+  });
+}
+
+function modeImage(mode) {
+  if (S.cache[mode]) return S.cache[mode];
+  const { data, width, height } = S.warped;
+  const px = mode === 'bw' ? DocScanner.scanEffect(data, width, height)
+           : mode === 'color' ? DocScanner.enhanceColor(data, width, height) : data;
+  const c = document.createElement('canvas'); c.width = width; c.height = height;
+  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), width, height), 0, 0);
+  return (S.cache[mode] = c);
+}
+
+function setMode(mode) {
+  S.mode = mode;
+  for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', b.dataset.mode === mode);
+  const c = modeImage(mode);
+  $('out').src = c.toDataURL('image/jpeg', 0.9);
+  $('meta').textContent = t('meta')(c.width, c.height, S.scanMs);
+}
+for (const b of document.querySelectorAll('.seg button')) b.addEventListener('click', () => setMode(b.dataset.mode));
+
+// Inside claude.ai the page may only save through the `downloads` capability;
+// everywhere else (GitHub Pages, local file) a normal download link works.
+let dlNs = null;
+if (window.claude && typeof window.claude.use === 'function') {
+  window.claude.use('downloads').then(ns => { dlNs = ns; }).catch(() => {});
+}
+async function download(blob, name) {
+  if (dlNs) {
+    try { await dlNs.save({ filename: name, data: blob }); return; }
+    catch (e) { if (e && (e.code === 'declined' || e.code === 'rate_limited')) return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
+
+$('save').addEventListener('click', () => {
+  modeImage(S.mode).toBlob(b => download(b, `scan-${stamp()}.png`), 'image/png');
+});
+
+$('addPage').addEventListener('click', () => {
+  const c = modeImage(S.mode);
+  S.pages.push({ canvas: c, thumb: c.toDataURL('image/jpeg', 0.6) });
+  renderPages();
+  const b = $('addPage'); b.textContent = t('added'); b.disabled = true;
+});
+
+function renderPages() {
+  $('pages').classList.toggle('hidden', !S.pages.length);
+  $('pagesTitle').textContent = t('pages')(S.pages.length);
+  $('strip').innerHTML = S.pages.map((p, i) =>
+    `<figure><img src="${p.thumb}" alt=""><button type="button" data-del="${i}" aria-label="Sil">×</button><figcaption>${i + 1}</figcaption></figure>`).join('');
+}
+$('strip').addEventListener('click', e => {
+  const i = e.target.dataset.del; if (i === undefined) return;
+  S.pages.splice(+i, 1); renderPages();
+});
+
+// Minimal PDF writer: one JPEG image per page, page fitted to A4 width.
+async function makePdf(pages) {
+  const enc = new TextEncoder();
+  const parts = [], offsets = [];
+  let len = 0;
+  const push = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body) => { offsets[n] = len; push(`${n} 0 obj\n`); for (const b of body) push(b); push('\nendobj\n'); };
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const n = pages.length, kids = [];
+  for (let i = 0; i < n; i++) kids.push(`${3 + i * 3} 0 R`);
+  obj(1, ['<< /Type /Catalog /Pages 2 0 R >>']);
+  obj(2, [`<< /Type /Pages /Count ${n} /Kids [${kids.join(' ')}] >>`]);
+  for (let i = 0; i < n; i++) {
+    const c = pages[i].canvas;
+    const jpg = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88))).arrayBuffer());
+    const pw = 595.28, ph = +(pw * c.height / c.width).toFixed(2);
+    const p = 3 + i * 3;
+    obj(p, [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im${i} ${p + 1} 0 R >> >> /Contents ${p + 2} 0 R >>`]);
+    obj(p + 1, [`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`, jpg, '\nendstream']);
+    const content = `q ${pw} 0 0 ${ph} 0 0 cm /Im${i} Do Q`;
+    obj(p + 2, [`<< /Length ${content.length} >>\nstream\n${content}\nendstream`]);
+  }
+  const xref = len, count = 3 + n * 3;
+  let x = `xref\n0 ${count}\n0000000000 65535 f \n`;
+  for (let i = 1; i < count; i++) x += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  push(x + `trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+$('pdf').addEventListener('click', async () => {
+  if (!S.pages.length) return;
+  download(await makePdf(S.pages), `scan-${stamp()}.pdf`);
+});
+
+// ---------------------------------------------------------------- steps view
+function grayCanvas(g, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const d = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < g.length; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = g[i]; d[i * 4 + 3] = 255; }
+  c.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0);
+  return c;
+}
+function renderSteps() {
+  if (!S.det) return;
+  const st = S.det.steps, { w, h } = st;
+  const contour = document.createElement('canvas'); contour.width = w; contour.height = h;
+  const cx = contour.getContext('2d');
+  cx.putImageData(new ImageData(new Uint8ClampedArray(st.small), w, h), 0, 0);
+  const q = S.corners.map(p => [p[0] * w / S.W, p[1] * h / S.H]);
+  cx.strokeStyle = '#00d26a'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(...q[0]); q.slice(1).forEach(p => cx.lineTo(...p)); cx.closePath(); cx.stroke();
+  cx.fillStyle = '#e4002b'; q.forEach(p => { cx.beginPath(); cx.arc(p[0], p[1], 6, 0, 7); cx.fill(); });
+  const list = [grayCanvas(st.gray, w, h), grayCanvas(st.blurred, w, h), grayCanvas(st.edges, w, h), contour];
+  if (S.warped) {
+    const k = h / S.warped.height, ww = Math.max(1, Math.round(S.warped.width * k));
+    const c = document.createElement('canvas'); c.width = ww; c.height = h;
+    c.getContext('2d').drawImage(modeImage('raw'), 0, 0, ww, h); list.push(c);
+  }
+  const grid = $('stepGrid'); grid.innerHTML = '';
+  list.forEach((c, i) => {
+    const f = document.createElement('figure'); f.appendChild(c);
+    const cap = document.createElement('figcaption'); cap.innerHTML = `<b>${i + 1}</b> `;
+    cap.append(t('s')[i]); f.appendChild(cap); grid.appendChild(f);
+  });
+}
+
+// ---------------------------------------------------------------- ui glue
+function show(id) {
+  for (const s of ['start', 'adjust', 'result']) $(s).classList.toggle('hidden', s !== id);
+  if (id === 'start') $('steps').classList.add('hidden');
+  if (id === 'result') { const b = $('addPage'); b.textContent = t('addPage'); b.disabled = false; }
+  window.scrollTo({ top: 0 });
+}
+function busy(on) { $('busy').classList.toggle('hidden', !on); for (const b of ['auto', 'scan']) $(b).disabled = on; }
+function setStatus(k) {
+  S.status = k; $('statusText').textContent = t(k);
+  $('status').classList.toggle('warn', k === 'notFound');
+}
+function nextFrame() { return new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); }
+function showToast(msg) { $('statusText').textContent = msg; }
+
+$('cam').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
+$('gal').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+document.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) loadFile(f); });
+$('back').addEventListener('click', () => show('start'));
+$('auto').addEventListener('click', () => { busy(true); nextFrame().then(runDetect); });
+$('scan').addEventListener('click', doScan);
+$('again').addEventListener('click', () => show('start'));
+$('lang').addEventListener('click', () => { lang = lang === 'tr' ? 'en' : 'tr'; try { localStorage.setItem('sds-lang', lang); } catch (e) {} applyLang(); });
+applyLang();
+}
+</script>
+</body>
+</html>
